@@ -225,6 +225,8 @@ class TestGitHub(Logs):
         self.assertIn("merged:2026-10-13..2026-10-29", pr_call)       # 1日ずつ広げて取り、日付で切り直す
 
     def test_recovery(self):
+        for n in (30, 31):
+            M.Q.update(self.cfg, "ABC-001", issue=n)
         self.answers["issue"] = json.dumps([
             {"number": 30, "title": "改善: 前の前", "state": "CLOSED", "body": "- [ ] ABC-001"},
             {"number": 31, "title": "改善: 今", "state": "OPEN",
@@ -238,6 +240,57 @@ class TestGitHub(Logs):
         self.answers["issue"] = "[]"
         self.assertEqual(self.collect()["改善の回収"]["値"], "—")
         self.assertEqual(self.collect(cfg=None)["改善の回収"]["値"], "—")
+
+    def test_recovery_ordinary_issue(self):
+        """ふつうの「改善: …」の Issue があとから立っていても、まとめ Issue の回収を数える。"""
+        M.Q.update(self.cfg, "ABC-001", issue=31)
+        sums = [{"number": 31, "title": "改善: 今", "state": "OPEN", "body": "- [x] ABC-001\n- [ ] ABC-002"}]
+        ordinary = {"number": 40, "title": "改善: 検索を速く", "state": "OPEN", "body": "ABC-004 と合わせて直す"}
+        self.answers["issue"] = json.dumps(sums + [ordinary])
+        self.assertEqual(self.collect()["改善の回収"], {"値": "1/2", "まとめ Issue": 31, "完了": ["ABC-001"],
+                                                 "残り": ["ABC-002"]})
+        self.answers["issue"] = json.dumps(sums + [dict(ordinary, body="- [ ] ABC-004 と合わせて")])
+        self.assertIn("件の並ぶ「改善:」の Issue が 2 つ開いている", self.collect()["改善の回収"]["理由"])   # 選ばない
+        self.answers["issue"] = json.dumps([ordinary])
+        self.assertEqual(self.collect()["改善の回収"]["値"], "—")
+
+    def test_recovery_never_falls_back_to_closed(self):
+        """いまのまとめ Issue に対応 Issue がまだなくても、閉じた前のまとめ Issue の回収を黙って出さない。"""
+        M.Q.update(self.cfg, "ABC-001", issue=30)
+        self.answers["issue"] = json.dumps([
+            {"number": 30, "title": "改善: 前", "state": "CLOSED", "body": "- [x] ABC-001"},
+            {"number": 31, "title": "改善: 今", "state": "OPEN", "body": "- [ ] ABC-002"}])
+        got = self.collect()["改善の回収"]
+        self.assertEqual(got["値"], "—")
+        self.assertIn("#31 は並ぶ件の対応 Issue に番号がない", got["理由"])
+        self.assertEqual(self.collect(summary=31)["改善の回収"]["値"], "0/1")
+        self.assertIn("#99 が「改善:」の Issue に見つからない", self.collect(summary=99)["改善の回収"]["理由"])
+        # 前のものが開いたままでも、並ぶ開いた Issue がほかにあれば選ばない
+        self.answers["issue"] = self.answers["issue"].replace("CLOSED", "OPEN")
+        self.assertIn("2 つ開いている（#30、#31）", self.collect()["改善の回収"]["理由"])
+        self.answers["issue"] = "[]"
+        self.assertEqual(self.collect()["改善の回収"]["理由"],
+                         "件の並ぶ、開いた「改善:」の Issue がない。まとめ Issue があれば --summary で番号を渡す")
+
+    def test_recovery_two_open(self):
+        """開いたまとめ Issue が2つ以上あれば、選ばずに番号を渡すよう知らせる。"""
+        for n in (30, 31):
+            M.Q.update(self.cfg, "ABC-001", issue=n)
+        self.answers["issue"] = json.dumps([
+            {"number": n, "title": "改善: 今", "state": "OPEN", "body": "- [x] ABC-001"} for n in (30, 31)])
+        got = self.collect()["改善の回収"]
+        self.assertEqual(got["値"], "—")
+        self.assertIn("2 つ開いている（#30、#31）", got["理由"])
+        self.assertIn("| 改善の回収 | —（件の並ぶ「改善:」の Issue が 2 つ開いている（#30、#31）。--summary で番号を渡す） |",
+                      M.render(self.collect()))
+        self.assertEqual(self.collect(summary=30)["改善の回収"]["値"], "1/1")
+
+    def test_recovery_given_number(self):
+        """番号を渡したら、件のない立てたばかりのまとめ Issue も、互いに書いていないものも数える。"""
+        self.answers["issue"] = json.dumps([{"number": 31, "title": "改善: 今", "state": "OPEN", "body": ""},
+                                            {"number": 30, "title": "改善: 前", "state": "CLOSED", "body": "- [x] ABC-001"}])
+        self.assertEqual(self.collect(summary=31)["改善の回収"]["値"], "0/0")
+        self.assertEqual(self.collect(summary=30)["改善の回収"]["値"], "1/1")
 
     def test_unreachable(self):
         self.answers = {}

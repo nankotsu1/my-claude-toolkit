@@ -326,11 +326,75 @@ class TestSummary(Base):
         self.assertEqual([r.state for r in rows], ["完了", "進行中", "棚上げ", "完了", "未着手"])
         self.assertEqual(notes, [])
 
+    def test_ordinary_issue(self):
+        """題が「改善:」で始まるだけの Issue は、まとめ Issue とみなさない（どの件の対応 Issue にも番号がない）。"""
+        sums = [Q.Summary(12, "改善: 今", True, {"ABC-001": False}),
+                Q.Summary(13, "改善: 検索を速く", True, {}),
+                Q.Summary(14, "改善: 表示を速く", True, {"ABC-002": True, "ABC-009": True, "ABC-003": False})]
+        items = self.items(("ABC-001", "未着手", "#12"), ("ABC-002", "未着手", ""), ("ABC-003", "棚上げ", ""))
+        rows, notes = Q.resolve(items, sums)
+        self.assertEqual([(r.state, r.issues) for r in rows], [("進行中", [12]), ("未着手", []), ("棚上げ", [])])
+        self.assertEqual(notes, ["「改善:」の #14 に ABC-002、ABC-003 が並んでいるが、並ぶ件のどれの対応 Issue にも #14 がない"
+                                 "（まとめ Issue とみなさない。まとめ Issue なら対応 Issue に足す）",
+                                 "「改善:」の #14 の ABC-009 に当たるファイルがない"])
+
+    def test_linked_but_not_listed(self):
+        """機能や不具合の Issue（題が「改善:」）を対応 Issue に書いた件: 並んでいなければ、まとめ Issue とみなさない。"""
+        sums = [Q.Summary(13, "改善: 検索を速く", True, {}), Q.Summary(14, "改善: 表示", True, {"ABC-002": True})]
+        rows, notes = Q.resolve(self.items(("ABC-001", "未着手", "#13、#14"), ("ABC-002", "未着手", "")), sums)
+        self.assertEqual([r.state for r in rows], ["未着手", "未着手"])
+        self.assertEqual(len(notes), 3)
+        self.assertIn("「改善:」の #13 は ABC-001 の対応 Issue にあるが、並んでいない", notes[0])
+        self.assertIn("「改善:」の #14 に ABC-002 が並んでいるが", notes[1])
+        self.assertIn("「改善:」の #14 は ABC-001 の対応 Issue にあるが、並んでいない", notes[2])
+
+    def test_feature_issue_beside_summary(self):
+        """まとめ Issue に並ぶ件の対応 Issue に、機能の Issue（題が「改善:」）もあるのは正しい使い方。何も出さない。"""
+        sums = [Q.Summary(13, "改善: 検索を速く", True, {}), Q.Summary(14, "改善: 今", True, {"ABC-001": False})]
+        rows, notes = Q.resolve(self.items(("ABC-001", "未着手", "#13、#14")), sums)
+        self.assertEqual((rows[0].state, notes), ("進行中", []))
+
+    def test_unlinked_is_not_silent(self):
+        """みなさなかった Issue が、まとめ Issue の書きまちがいかもしれないときは、黙らずに出す。"""
+        items = self.items(("ABC-001", "未着手", "#12"))
+        for opened, checks in ((True, {}), (True, {"ABC-091": False}), (False, {"ABC-091": False})):
+            rows, notes = Q.resolve(items, [Q.Summary(12, "改善: 今", opened, checks)])
+            self.assertEqual(rows[0].state, "未着手")
+            self.assertIn("「改善:」の #12 は ABC-001 の対応 Issue にあるが、並んでいない", notes[0])
+        self.assertEqual(Q.resolve(items, [Q.Summary(12, "改善: 検索を速く", False, {})])[1], [])   # 済んだふつうの Issue
+        # 持ち越した件: 閉じた前のまとめ Issue に並んでいても、新しいほうに並んでいなければ出す
+        carried = self.items(("ABC-001", "未着手", "#10、#12"))
+        sums = [Q.Summary(10, "改善: 前", False, {"ABC-001": False}), Q.Summary(12, "改善: 今", True, {})]
+        self.assertIn("「改善:」の #12 は ABC-001 の対応 Issue にあるが", "\n".join(Q.resolve(carried, sums)[1]))
+        # 2つの書きまちがいと、知っている番号に混ざった知らない番号も、片方だけにしない
+        two = self.items(("ABC-001", "未着手", "#14"), ("ABC-002", "未着手", ""))
+        text = "\n".join(Q.resolve(two, [Q.Summary(14, "改善: 今", True, {"ABC-002": False, "ABC-009": False})])[1])
+        for want in ("#14 に ABC-002 が並んでいるが", "#14 は ABC-001 の対応 Issue にあるが", "#14 の ABC-009 に当たるファイルがない"):
+            self.assertIn(want, text)
+        typo = Q.Summary(12, "改善: 今", True, {"ABC-091": False})
+        self.assertIn("「改善:」の #12 の ABC-091 に当たるファイルがない", "\n".join(Q.resolve(items, [typo])[1]))
+        # 閉じたものの知らない番号と、どこからも指されず件も並ばないものは、ふつうの Issue として黙る
+        self.assertEqual(Q.resolve(items, [Q.Summary(10, "改善: 前", False, {"ABC-091": True})])[1], [])
+        self.assertEqual(Q.resolve(items, [Q.Summary(13, "改善: 検索を速く", True, {})])[1], [])
+
+    def test_half_linked(self):
+        """1件でも互いに書いてあれば、まとめ Issue。まだ対応 Issue に書いていない件も、並んでいれば数える。"""
+        sums = [Q.Summary(12, "改善: 今", True, {"ABC-001": False, "ABC-002": True})]
+        rows, notes = Q.resolve(self.items(("ABC-001", "未着手", "#12"), ("ABC-002", "未着手", "")), sums)
+        self.assertEqual([r.state for r in rows], ["進行中", "完了"])
+        self.assertEqual(notes, ["ABC-002: まとめ Issue #12 に並んでいるが、対応 Issue に #12 がない"])
+
+    def test_closed_ordinary_issue(self):
+        """閉じたふつうの Issue のチェックで、完了にしない。"""
+        sums = [Q.Summary(10, "改善: 表示を速く", False, {"ABC-001": True})]
+        rows, _ = Q.resolve(self.items(("ABC-001", "未着手", "")), sums)
+        self.assertEqual(rows[0].state, "未着手")
+
     def test_mismatches(self):
-        sums = [Q.Summary(12, "改善: 今", True, {"ABC-002": False, "ABC-009": False}),
-                Q.Summary(13, "改善: もう1つ", True, {})]
+        sums = [Q.Summary(12, "改善: 今", True, {"ABC-002": False, "ABC-006": False, "ABC-009": False}),
+                Q.Summary(13, "改善: もう1つ", True, {"ABC-006": False})]
         items = self.items(("ABC-001", "未着手", "#12"), ("ABC-002", "見送り", ""), ("ABC-003", "完了", ""),
-                           ("ABC-004", "未着手", "#99"))
+                           ("ABC-004", "未着手", "#99"), ("ABC-006", "未着手", "#12、#13"))
         items[0].fields["ラベル"] = "security"
         rows, notes = Q.resolve(items, sums, ["codebase"])
         text = "\n".join(notes)
@@ -360,6 +424,7 @@ class TestList(Base):
         self.add(name="四", priority="High")
 
     def test_list_and_filters(self):
+        Q.update(self.cfg, "ABC-002", issue=20)
         self.gh_out = json.dumps([summary(20, True, "- [ ] ABC-002 二\n- [x] ABC-004 四")])
         code, out, _ = self.cli("list")
         self.assertEqual(code, 0)

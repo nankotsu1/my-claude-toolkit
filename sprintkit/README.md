@@ -44,8 +44,8 @@ sprintkit のスキルは次の2つ。Claude Code が読む `.claude/skills/` �
 
 | スキル | 何をするか |
 | :--- | :--- |
-| `queue` | 「改善キューを出して」「High の未着手を出して」に一覧を返し、「改善キューに登録して」で1件を登録する。PR ごとのレトロの登録と、まとめ Issue の行のチェックにも使う |
-| `retro` | 「スプリントを締めて」で、スプリントのレトロを10段の手順（`docs/cycle.md` の2章）で進める。数字は `metrics.py`、仕分けは `improve.py`。人に聞くのは仕分け・ロードマップの見直し・開発記録の感想の3か所 |
+| `queue` | 「改善キューを出して」「High の未着手を出して」に一覧を返し、「改善キューに登録して」で1件を登録する。PR ごとのレトロの登録と、まとめ Issue の行のチェック、目標が早く済んで人が選んだ件や、ついでの枠の件をまとめ Issue に足すのにも使う |
+| `retro` | 「スプリントを締めて」で、スプリントのレトロを10段の手順（`docs/cycle.md` の2章）で進める。数字は `metrics.py`、仕分けは `improve.py`。人に聞くのは仕分け・ロードマップの見直し・開発記録の感想の3か所。次の目標があとから決まったときに、まとめ Issue を立てるのにも使う |
 
 teamkit を導入していれば、`retro` の手順の「写す」と「片付ける」で teamkit の `sprint-end` スキルを使う。
 
@@ -72,8 +72,8 @@ teamkit を導入していれば、`retro` の手順の「写す」と「片付�
    配布元のコミット済みのファイルだけが写る（`__pycache__/` や書きかけは入らない）
 
 2. ひな形 `sprintkit/templates/sprintkit.template.md` を `.claude/sprintkit.md` の名前で入れ、そのリポジトリの値を書く（ロードマップ・開発記録・スプリントレポートの置き場、改善キューの置き場・番号の頭・ラベル）。改善キューの置き場は git の外にする（`.gitignore` に入れるか、リポジトリの外）
-3. `python3 sprintkit/values.py` で値が読めること、`python3 -m unittest discover sprintkit/tests` が通ることを確かめる
-4. ロードマップをひな形 `sprintkit/templates/roadmap.md` から書く。最初のまとめ Issue は、最初のスプリントのレトロで立てる（その前に目標が早く済んで人が件を選んだら、そのときに。ひな形 `sprintkit/templates/queue_issue.md`）
+3. `.gitignore` に `__pycache__/` を入れる（道具とテストを動かすと `sprintkit/` の下にできる）。`python3 sprintkit/values.py` で値が読めること、`python3 -m unittest discover sprintkit/tests` が通ることを確かめる
+4. ロードマップをひな形 `sprintkit/templates/roadmap.md` から書く。最初のまとめ Issue は、最初のスプリントのレトロで立てる（その前に件を足すことになったら、そのときに。目標が早く済んで人が選んだ件か、ついでの枠の件。次の目標が決まらずに閉じたら、決まったときに。ひな形 `sprintkit/templates/queue_issue.md`）
 
 値の表は teamkit の値の表（`.claude/teamkit.md`）とは別のファイルで、sprintkit の道具は teamkit に頼らずに読む。
 

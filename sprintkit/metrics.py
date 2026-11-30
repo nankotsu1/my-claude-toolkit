@@ -18,8 +18,9 @@ r"""スプリントの数字の道具（項目は `sprintkit/docs/cycle.md` の5
   PR が期間に2本以上）。設計からのやり直し・点検からの直し・出したあとの小さな直しは、この候補からレトロで数える
 - トークン: 会話ログの assistant の行の `message.usage` から。`message.id` が同じ行は1つに数える（1つの応答が
   何行にも分かれて残るため）。合計、内訳（キャッシュの読み出し・それ以外の入力・出力）、PR 1本あたり、持ち手ごと
-- 改善の回収: まとめ Issue（題「改善: …」）の、優先が High の件のうちチェックが付いた数。既定は開いているまとめ Issue
-  （スプリントのレトロでは、閉じる前に数える）。--summary で番号を渡せる。改善キューの道具（improve.py）の読み方を使う
+- 改善の回収: まとめ Issue の、優先が High の件のうちチェックが付いた数。番号は --summary で渡す（スプリントのレトロでは
+  必ず渡し、閉じる前に数える）。省くと、開いているまとめ Issue で数え、ないか2つ以上あれば選ばずに知らせる。
+  何をまとめ Issue とみなすかは改善キューの道具（improve.py）と同じ
 
 会話ログの場所は `~/.claude/projects/` の、リポジトリ直下から名付けたフォルダ（`CLAUDE_CONFIG_DIR` があればその下）。
 worktree をいくつ作っても、もとの作業ツリーの直下の中で動いたセッションだけを数える。--logs で場所を渡せる。
@@ -315,15 +316,24 @@ def recovery(cfg: "Q.Config | None", number: int | None, repo: str | None = None
     sums = Q.fetch_summaries(cfg.prefix, repo)
     if sums is None:
         return {"値": UNKNOWN}
+    items = Q.load_all(cfg)
     if number is not None:
         pick = next((s for s in sums if s.number == number), None)
+        if pick is None:
+            return {"値": "—", "理由": f"#{number} が「改善:」の Issue に見つからない"}
     else:
-        opened = [s for s in sums if s.open]
-        pick = opened[-1] if opened else (sums[-1] if sums else None)
-    if pick is None:
-        return {"値": "—", "理由": "まとめ Issue がない"}
+        # 件が並ぶものだけを見る（何も並ばないのは、ふつうの Issue）。2つ以上あるか、みなせなければ、選ばない
+        opened = [s for s in sums if s.open and any(it.id in s.checks for it in items)]
+        if not opened:
+            return {"値": "—", "理由": "件の並ぶ、開いた「改善:」の Issue がない。まとめ Issue があれば --summary で番号を渡す"}
+        nums = "、".join(f"#{s.number}" for s in opened)
+        if len(opened) > 1:
+            return {"値": "—", "理由": f"件の並ぶ「改善:」の Issue が {len(opened)} つ開いている（{nums}）。--summary で番号を渡す"}
+        pick = opened[0]
+        if not Q.is_summary(pick, items):
+            return {"値": "—", "理由": f"{nums} は並ぶ件の対応 Issue に番号がない。まとめ Issue なら --summary で番号を渡す"}
     # 優先はいまのファイルの値で見る（まとめ Issue に並べたあとで変えた件は、レトロで確かめる。完了と残りの番号を返す）
-    high = {it.id for it in Q.load_all(cfg) if it.get("優先") == "High"}
+    high = {it.id for it in items if it.get("優先") == "High"}
     listed = [iid for iid in pick.checks if iid in high]
     done = [iid for iid in listed if pick.checks[iid]]
     return {"値": f"{len(done)}/{len(listed)}", "まとめ Issue": pick.number, "完了": done,
@@ -370,6 +380,8 @@ def render(r: dict) -> str:
     extra = None if rep is None else sum(len(v) - 1 for v in rep.values())
     rec = r["改善の回収"]
     rec_text = rec["値"] + (f"（#{rec['まとめ Issue']}）" if rec.get("まとめ Issue") else "")
+    if rec.get("理由"):
+        rec_text += f"（{rec['理由']}）"
     if rec.get("残り"):
         rec_text += "。残り " + "、".join(rec["残り"])
     rows = [
@@ -414,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--holders", choices=("auto", "name", "session"), default="auto",
                     help="持ち手の数え方（既定 auto: teamkit があればセッション名、なければセッション）")
     ap.add_argument("--downstream", help=f"下流と読む言葉（「、」で並べる。既定 {'、'.join(DOWNSTREAM)}）")
-    ap.add_argument("--summary", type=int, help="改善の回収を数えるまとめ Issue の番号（既定: 開いているもの）")
+    ap.add_argument("--summary", type=int, help="改善の回収を数えるまとめ Issue の番号（レトロでは必ず渡す。既定: 開いているもの）")
     ap.add_argument("--repo", help="GitHub のリポジトリ（既定: gh がいまの場所から決める）")
     ap.add_argument("--json", action="store_true", help="JSON で出す")
     a = ap.parse_args(argv)

@@ -9,13 +9,15 @@ r"""改善キューの道具（形は `sprintkit/docs/queue.md`）。標準ラ�
     python3 sprintkit/improve.py add --name "ログインのテストの揺れ" --label codebase --priority High --size 小 \
         --source "PR 128 のレトロ" --body "困っていること: …\n案: …" --by S041-main
 
-    # 一覧: 優先度・状態・ラベルで絞って表で出す。進行中と完了は、まとめ Issue（題「改善: …」）のチェックから求める
+    # 一覧: 優先度・状態・ラベルで絞って表で出す。進行中と完了は、まとめ Issue のチェックから求める
     python3 sprintkit/improve.py list --priority High --state 未着手
 
     # 書き換え（仕分け）: 優先度・状態・規模・ラベル・対応 Issue を変え、経緯に1行足す。知らない項目と節はそのまま
     python3 sprintkit/improve.py set IMP-003 --priority High --issue 140 --note "スプリントのレトロ" --by Dev-main
 
 - 状態の「進行中」「完了」はファイルに書かない（まとめ Issue が正）。書けるのは未着手・棚上げ・見送り
+- まとめ Issue とみなすのは、題が「改善:」で始まり、並んでいる件のどれかの対応 Issue にその番号があるものだけ
+  （「改善: 検索を速く」のような、ふつうの Issue と取り違えないため）
 - GitHub に問い合わせられないときは、一覧の状態を「確かめられない」と出す（見送りはファイルのまま）
 - 食い違い（開いたまとめ Issue に並ばないのに対応 Issue に書いてある、など）は、一覧の下に「食い違い:」で出す
 """
@@ -352,7 +354,9 @@ def run_gh(args: list[str]) -> str | None:
 
 
 def fetch_summaries(prefix: str, repo: str | None = None) -> list[Summary] | None:
-    """まとめ Issue（題が「改善:」で始まる）を開いたものも閉じたものも。問い合わせられなければ None。"""
+    """まとめ Issue の候補（題が「改善:」で始まる）を開いたものも閉じたものも。問い合わせられなければ None。
+
+    ふつうの Issue も混ざる。まとめ Issue だけにするのは is_summary。"""
     args = ["issue", "list", "--state", "all", "--limit", "1000", "--search", "改善 in:title",
             "--json", "number,title,state,body"]
     if repo:
@@ -370,6 +374,14 @@ def fetch_summaries(prefix: str, repo: str | None = None) -> list[Summary] | Non
     return sorted(got, key=lambda s: s.number)
 
 
+def is_summary(s: Summary, items: list[Item]) -> bool:
+    """まとめ Issue か: 並んでいる件のどれかの対応 Issue に、その番号がある。
+
+    機能や不具合の Issue を対応 Issue に書き、その Issue の題が「改善:」で、本文のチェックの行に件の番号もあると、
+    見分けられない（queue.md は、対応 Issue に機能の Issue を並べることを許している）。"""
+    return any(it.id in s.checks and s.number in it.issues for it in items)
+
+
 @dataclass
 class Row:
     item: Item
@@ -384,6 +396,22 @@ def resolve(items: list[Item], summaries: list[Summary] | None, labels: list[str
     notes: list[str] = []
     known = {it.id for it in items}
     if summaries is not None:
+        real = [s for s in summaries if is_summary(s, items)]
+        for s in summaries:
+            if s in real:
+                continue
+            # みなさなかったものが、まとめ Issue の書きまちがいかもしれないときは、黙らずに出す
+            here = [iid for iid in s.checks if iid in known]
+            lost = [it.id for it in items if s.number in it.issues and not any(r.open and it.id in r.checks for r in real)]
+            if here:
+                notes.append(f"「改善:」の #{s.number} に {'、'.join(here)} が並んでいるが、並ぶ件のどれの対応 Issue にも "
+                             f"#{s.number} がない（まとめ Issue とみなさない。まとめ Issue なら対応 Issue に足す）")
+            if lost and (s.open or s.checks):
+                notes.append(f"「改善:」の #{s.number} は {'、'.join(lost)} の対応 Issue にあるが、並んでいない"
+                             "（まとめ Issue とみなさない。まとめ Issue なら本文に行を足す。ふつうの Issue ならこのままでよい）")
+            if s.open:
+                notes += [f"「改善:」の #{s.number} の {iid} に当たるファイルがない" for iid in s.checks if iid not in known]
+        summaries = real
         opened = [s for s in summaries if s.open]
         if len(opened) > 1:
             notes.append(f"開いたまとめ Issue が {len(opened)} つある（スプリントに1つ）: "
