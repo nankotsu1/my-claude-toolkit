@@ -285,13 +285,79 @@ class BranchTest(unittest.TestCase):
         self.repo.put(".worktrees/REQ-4-2", "# REQ-4-2: 比べる\n\n## タスク\n- [ ] REQ-4-2-1 候補を出す\n"
                       "- [ ] X-1 部下が足した仕事\n- [/] X-2 もう1つ\n")
         t = T.link(T.tree(str(self.repo.root)))
-        self.assertEqual(t["outside"], [{"path": ".worktrees/Req/TASK.md", "count": 1},
+        self.assertEqual(T.outside(t), [{"path": ".worktrees/Req/TASK.md", "count": 1},
                                         {"path": ".worktrees/REQ-4-2/TASK.md", "count": 2}])
         out = T.text(t)
         self.assertTrue(out.endswith("- ⚠ 束の外の行 1 件（.worktrees/Req/TASK.md）\n"
                                      "- ⚠ 束の外の行 2 件（.worktrees/REQ-4-2/TASK.md）\n"), out)
         self.assertNotIn("REQ-9", out)
         self.assertNotIn("X-1", T.plan_text(T.plan(t), t["head"]))
+
+    def test_unnumbered_rows_of_children_are_shown(self):
+        """子と孫の TASK.md の番号のない済んでいない行は、文字の全体像の終わりに TASK.md ごとの件数と場所だけ。済んだ行と
+        深い字下げの細目は数えない（番号のない束も書いた印で）。「## タスク」の節のない TASK.md では数えない。束の外の行とは
+        別に数え、計画には出さない。"""
+        before = T.plan_text(T.plan(T.link(T.tree(str(self.repo.root)))), "")
+        self.repo.put(".worktrees/Req", REQ + "- [ ] 部が足した仕事\n  - [ ] 細目\n- [x] 済んだ仕事\n- [/] 進行中の仕事\n"
+                      "- [ ] 番号のない束 → .worktrees/gone\n- [x] 済んだ番号のない束 → .worktrees/gone\n")
+        t = T.link(T.tree(str(self.repo.root)))
+        self.assertEqual(T.outside(t), [{"path": ".worktrees/Req/TASK.md", "count": 0, "unnumbered": 3}])
+        self.assertTrue(T.text(t).endswith("\n- ⚠ 番号のない未済の行 3 件（.worktrees/Req/TASK.md）\n"))
+        self.assertNotIn("束の外の行", T.text(t))
+        self.assertNotIn("部が足した仕事", T.text(t))
+        self.assertEqual(T.plan_text(T.plan(t), ""), before)
+        # 部から見ると、自分の行は根と同じ「数えない」の1行で、⚠ は出さない
+        out = T.text(T.tree(str(self.repo.root / ".worktrees/Req")))
+        self.assertIn("- 番号のない行 5 件（数えない）\n", out)
+        self.assertNotIn("⚠", out)
+        # 孫の分も根まで上げ、束の外の行とは別の行に
+        self.repo.put(".worktrees/Req", REQ)
+        self.repo.put(".worktrees/REQ-4-2", "# REQ-4-2: 比べる\n\n## タスク\n- [ ] X-1 外の行\n- [ ] 番号なし\n")
+        self.assertTrue(T.text(T.tree(str(self.repo.root))).endswith(
+            "- ⚠ 束の外の行 1 件（.worktrees/REQ-4-2/TASK.md）\n- ⚠ 番号のない未済の行 1 件（.worktrees/REQ-4-2/TASK.md）\n"))
+        self.repo.put(".worktrees/REQ-4-2", "# REQ-4-2: 比べる\n\n## 確認\n- [ ] 画像を添える\n- [ ] 説明を読む\n")
+        self.assertNotIn("⚠", T.text(T.tree(str(self.repo.root))))
+
+    def test_rows_outside_bundles_with_shared_child(self):
+        """同じ TASK.md を別々の親の束が指しても、どれかの束に入る行は外に数えず、TASK.md ごとに1行だけ。部から見ても
+        同じ（根の行は数えない）。束に書いた印は読まない。branch と、互いを指す束でも止まらない。"""
+        self.repo.put("", "# M: m\n\n## タスク\n- [ ] REQ-1 甲 → ./a\n- [ ] HAR-2 乙 → ./b\n- [ ] HAR-5 丙 → ./b\n")
+        self.repo.put("a", "# A: a\n\n## タスク\n- [ ] REQ-1-1 丁 → ./b\n")
+        mid = "# B: b\n\n## タスク\n- [ ] REQ-1-1-1 戊\n- [ ] HAR-2-1 己\n- [ ] HAR-5-1 庚\n"
+        self.repo.put("b", mid)
+        top, sub = str(self.repo.root), str(self.repo.root / "a")
+        self.assertEqual(T.outside(T.tree(top)), [])
+        self.assertEqual(T.outside(T.tree(sub)), [])
+        self.repo.put("b", mid + "- [ ] X-1 外の行\n")
+        want = [{"path": "./b/TASK.md", "count": 1}]
+        self.assertEqual((T.outside(T.tree(top)), T.outside(T.tree(sub))), (want, want))
+        self.assertEqual(T.text(T.tree(top)).count("束の外の行"), 1)
+        self.assertEqual(T.outside(T.tree(top, branch="HAR-2")), [])
+        self.repo.put("b", mid + "- [ ] X-1 外の束 → ./a\n- [ ] HAR-5-2 根を指す → .\n")
+        self.assertEqual((T.outside(T.tree(top)), T.outside(T.tree(sub))), (want, want))
+
+    def test_outside_bundle_rows_follow_tree_rules(self):
+        """束の外の束が済みかは tree と同じ決まり: いちばん長く合う束の枝で決め、束に書いた印は読まない。深さも tree と同じ。"""
+        self.repo.put("", "# M: m\n\n## タスク\n- [ ] A-1 甲 → ./a\n")
+        self.repo.put("a", "# A: a\n\n## タスク\n- [ ] A-1-1 乙\n- [ ] X-1 丙 → ./c\n- [ ] X-1-2 丁 → ./c\n- [x] Y-1 戊 → ./gone\n")
+        self.repo.put("c", "# C: c\n\n## タスク\n- [x] X-1-1 己\n- [ ] X-1-2-1 庚\n- [ ] Z-1 外\n")
+        top = str(self.repo.root)
+        a, c = {"path": "./a/TASK.md", "count": 2}, {"path": "./c/TASK.md", "count": 1}
+        self.assertEqual(T.outside(T.tree(top)), [a, c])         # X-1 は済み（X-1-2-1 は X-1-2 の枝）
+        self.assertEqual([o["path"] for o in T.outside(T.tree(top, depth=1))], ["./a/TASK.md"])
+
+    def test_outside_is_not_slow_with_many_bundles(self):
+        """同じ子を指す束が何本もあっても、1つの TASK.md は1回だけ開く。"""
+        def many(to):
+            return "# X: x\n\n## タスク\n" + "".join(f"- [ ] A-{i}-1 行 → {to}\n" for i in range(20))
+        self.repo.put("", many("./a"))
+        self.repo.put("a", many("./b"))
+        self.repo.put("b", many("./c"))
+        self.repo.put("c", "# C: c\n\n## タスク\n- [ ] A-1-1 行\n")
+        t = T.tree(str(self.repo.root))
+        with mock.patch.object(T, "rows", wraps=T.rows) as got:
+            T.outside(t)
+        self.assertLessEqual(got.call_count, 4)
 
     def test_branch_option_reads_one_branch(self):
         """branch を渡すと、その TASK.md のその枝の行だけ（図で束に入るとき）。"""

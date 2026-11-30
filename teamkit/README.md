@@ -23,7 +23,7 @@
 | `docs/line_rules.md` | ラインの決まりの共通部分（ラインの一生、進め方、実機確認の流れ） |
 | `docs/verify.md` | 実機確認が要るかの基準と、手順の書き方の型 |
 | `docs/install.md` | 導入の手順（入れるもの、値の表、台帳の形） |
-| `templates/` | ひな形と書き方の手引き（`README.md`）。`TASK.template.md`（TASK.md）、`teamkit.template.md`（値の表）、`report.md`（【完了】と報告の写し）、`sprint_report.md`（節目のレポート） |
+| `templates/` | ひな形と書き方の手引き（`README.md`）。`TASK.template.md`（TASK.md）、`teamkit.template.md`（値の表）、`report.md`（【完了】と報告の写し）。スプリントレポートのひな形は sprintkit（`sprintkit/templates/sprint_report.md`）にある |
 | `tests/` | 部品とスキルのテスト（`python3 -m unittest discover teamkit/tests`）。スキルのテストは `.claude/skills/` のスクリプトとスキルの文を読む |
 
 ## スキル
@@ -36,7 +36,7 @@ teamkit のスキルは次の5つ。Claude Code が読む `.claude/skills/` に�
 | `planning` | 「計画を立てて」で、仕事を振れる単位と前提の案を作り、人に確かめてから TASK.md に書く |
 | `handover` | 区切りごとに TASK.md の末尾の申し送りを書き、「再開して」で申し送りから再開する |
 | `line-start` | 統括が、台帳の作業計画とひな形から、新しいラインの TASK.md の下書きと立ち上げの指示文を作る |
-| `sprint-end` | スプリントの終わりと目標を閉じるときに、TASK.md を木ごと写しの置き場へ写し、レトロをし、済んだ行を片付ける（開発推進部が使う） |
+| `sprint-end` | スプリントの終わりと目標を閉じるときに、TASK.md を木ごと写しの置き場へ写し、済んだ行を片付ける（開発推進部が使う）。レトロは、sprintkit を導入していれば sprintkit の `retro` スキルが手順を持ち、写すと片付けるでこのスキルを使う |
 
 ## 読む順番
 

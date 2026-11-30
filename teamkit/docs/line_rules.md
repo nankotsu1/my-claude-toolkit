@@ -28,7 +28,7 @@
 10. マージは次のどちらか。許可は前のセッションから引き継がない
     - AskUserQuestion（見出し「マージ」）で許可を取ってから `gh pr merge <PR> --squash`。PR の番号、CI の結果（main を取り込んだあとの回）、手元で流したテスト（流したなら件数）を書く
     - 人が GitHub で自分で squash マージする（`gh pr view <PR> --json state` が MERGED なら済み）。GitHub のコメントは許可とみなさない
-11. 片付けて閉じる: `gh pr view <PR> --json state` が MERGED になったのを確かめてから、作業の場所を戻し、作業ブランチを消す（手元と origin）。直下なら `git switch <既定のブランチ> && git pull --ff-only` で直下を空きに戻す。一時の worktree なら worktree ごと消す。あわせて模擬サーバーなどのプロセスを止める。置き場所の TASK.md は消さない（スプリントの終わりに写して片付ける。`taskmd.md` の4章）。統括へ【完了】を1通送り（下の報告の型）、申し送りを書いて止まる
+11. 片付けて閉じる: `gh pr view <PR> --json state` が MERGED になったのを確かめてから、作業の場所を戻し、作業ブランチを消す（手元と origin）。直下なら `git switch <既定のブランチ> && git pull --ff-only` で直下を空きに戻す。一時の worktree なら worktree ごと消す。あわせて模擬サーバーなどのプロセスを止める。置き場所の TASK.md は消さない（スプリントの終わりに写して片付ける。`taskmd.md` の4章）。sprintkit を導入していれば、【完了】の前に PR ごとのレトロをする（`sprintkit/docs/cycle.md` の2章: 数行で振り返り、改善の候補があれば改善キューに登録する（sprintkit の `queue` スキル）。まとめ Issue の件を直した PR なら、その件の行にチェックを付ける。振り返りの文は残さず、候補がなければ何もしない）。統括へ【完了】を1通送り（下の報告の型）、申し送りを書いて止まる
 
 区切り（コミット・push・PR・返事待ち）ごとに、末尾の申し送りの節を `handover` スキルで更新する。トークンの上限は前触れなしに来る。
 

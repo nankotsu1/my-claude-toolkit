@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225" width="400" height="225" color="#1c2329" font-family="sans-serif" role="img" aria-label="エージェントの性能と数が増えると作る力は急に伸びるが、引き受ける力は緩やかにしか伸びず、差が開く">
+      <style>
+.bnd { fill: #e7ebee; } .sep { stroke: #d3d9de; stroke-width: 1.2; }
+.n-dir { fill: #e1eff5; stroke: #1f6c8b; stroke-width: 1.4; }
+.n-acc { fill: #f6e9d7; stroke: #965610; stroke-width: 1.4; }
+.n-warn { fill: #f6e0e0; stroke: #ad3737; stroke-width: 1.4; }
+.n-keep { fill: #ffffff; stroke: #5a6670; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.a { stroke: currentColor; fill: none; stroke-width: 1.4; }
+.a-warn { stroke: #ad3737; fill: none; stroke-width: 1.6; }
+.f-warn { fill: #ad3737; }
+.f-acc { fill: #965610; }
+.ring-s { stroke: #e1eff5; fill: none; stroke-width: 76; } .ring-b { stroke: #e7ebee; fill: none; stroke-width: 76; }
+.a2 { stroke: currentColor; fill: none; stroke-width: 2; }
+.card, .mini { fill: #ffffff; stroke: #965610; stroke-width: 1.2; } .mini { stroke: #1f6c8b; }
+.gap { fill: #e7ebee; stroke: none; }
+.l-mk { stroke: #5a6670; fill: none; stroke-width: 2.6; }
+.l-acc { stroke: #965610; fill: none; stroke-width: 2.6; } .l-dir { stroke: #1f6c8b; fill: none; stroke-width: 2.6; }
+.t { fill: currentColor; font-size: 13px; } .tb { fill: currentColor; font-size: 13px; font-weight: 700; }
+.ts { fill: #5a6670; font-size: 12px; }
+      </style>
+      <rect x="0" y="0" width="400" height="225" fill="#ffffff"/>
+      <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <path class="gap" d="M40 170C140 163 210 115 280 30L280 146C210 156 130 165 40 170Z"/>
+      <line class="a" x1="40" y1="190" x2="306" y2="190" marker-end="url(#m1)"/>
+      <line class="a" x1="40" y1="190" x2="40" y2="20" marker-end="url(#m1)"/>
+      <text class="ts" x="40" y="13" text-anchor="middle">大きさ</text>
+      <text class="ts" x="170" y="212" text-anchor="middle">エージェントの性能と数</text>
+      <path class="l-mk" d="M40 170C140 163 210 115 280 30"/>
+      <path class="l-dir" d="M40 170C130 165 210 156 280 146"/>
+      <text class="tb" x="290" y="32">作る力</text>
+      <text class="tb" x="290" y="158">引き受ける力</text>
+      <path class="a" d="M286 44H291V138H286"/>
+      <text class="ts" x="298" y="88">引き受けられ</text>
+      <text class="ts" x="298" y="105">ないまま積もる</text>
+    </svg>

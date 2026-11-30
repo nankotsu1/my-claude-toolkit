@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 620" width="860" height="620" color="#1c2329" font-family="sans-serif" role="img" aria-label="委ねる、進める、診るが円になってスプリントごとに回る。進める中の気づきが中心の学びのキューに貯まり、診るときに棚卸しされ、選んだ学びが次に委ねられ、効かせて、次の開発に活きる">
+      <style>
+.bnd { fill: #e7ebee; } .sep { stroke: #d3d9de; stroke-width: 1.2; }
+.n-dir { fill: #e1eff5; stroke: #1f6c8b; stroke-width: 1.4; }
+.n-acc { fill: #f6e9d7; stroke: #965610; stroke-width: 1.4; }
+.n-warn { fill: #f6e0e0; stroke: #ad3737; stroke-width: 1.4; }
+.n-keep { fill: #ffffff; stroke: #5a6670; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.a { stroke: currentColor; fill: none; stroke-width: 1.4; }
+.a-warn { stroke: #ad3737; fill: none; stroke-width: 1.6; }
+.f-warn { fill: #ad3737; }
+.f-acc { fill: #965610; }
+.ring-s { stroke: #e1eff5; fill: none; stroke-width: 76; } .ring-b { stroke: #e7ebee; fill: none; stroke-width: 76; }
+.a2 { stroke: currentColor; fill: none; stroke-width: 2; }
+.card, .mini { fill: #ffffff; stroke: #965610; stroke-width: 1.2; } .mini { stroke: #1f6c8b; }
+.gap { fill: #e7ebee; stroke: none; }
+.l-mk { stroke: #5a6670; fill: none; stroke-width: 2.6; }
+.l-acc { stroke: #965610; fill: none; stroke-width: 2.6; } .l-dir { stroke: #1f6c8b; fill: none; stroke-width: 2.6; }
+.t { fill: currentColor; font-size: 13px; } .tb { fill: currentColor; font-size: 13px; font-weight: 700; }
+.ts { fill: #5a6670; font-size: 12px; }
+      </style>
+      <rect x="0" y="0" width="860" height="620" fill="#ffffff"/>
+      <defs>
+        <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" class="f-acc"/></marker>
+        <marker id="mw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-warn"/></marker>
+      </defs>
+      <path class="ring-s" d="M598.7 204.4A225 225 0 1 1 201.3 204.4"/>
+      <path class="ring-b" d="M201.3 204.4A225 225 0 0 1 598.7 204.4"/>
+      <text class="tb" x="400" y="32" text-anchor="middle">区切り</text>
+      <text class="tb" x="400" y="602" text-anchor="middle">スプリント（委ねた期間）</text>
+      <path class="a2" d="M334.2 94.8A225 225 0 0 1 458.2 92.7" marker-end="url(#m)"/>
+      <path class="a2" d="M582 177.8A225 225 0 0 1 495.1 513.9" marker-end="url(#m)"/>
+      <path class="a2" d="M304.9 513.9A225 225 0 0 1 218 177.8" marker-end="url(#m)"/>
+
+      <rect class="n-dir" x="473" y="105" width="130" height="56" rx="8"/>
+      <text class="tb" x="538" y="130" text-anchor="middle">委ねる</text>
+      <text class="ts" x="538" y="149" text-anchor="middle">人</text>
+      <rect class="n-dir" x="315" y="505" width="170" height="60" rx="8"/>
+      <text class="tb" x="400" y="532" text-anchor="middle">進める</text>
+      <text class="ts" x="400" y="551" text-anchor="middle">エージェント</text>
+      <rect class="n-dir" x="196" y="105" width="130" height="56" rx="8"/>
+      <text class="tb" x="261" y="130" text-anchor="middle">診る</text>
+      <text class="ts" x="261" y="149" text-anchor="middle">人</text>
+
+      <text class="t" x="182" y="315">成果</text>
+      <text class="t" x="618" y="315" text-anchor="end">合意</text>
+
+      <rect class="n-acc" x="300" y="268" width="130" height="112" rx="8"/>
+      <text class="tb" x="365" y="290" text-anchor="middle">学びのキュー</text>
+      <rect class="card" x="316" y="302" width="98" height="18" rx="3"/>
+      <rect class="card" x="316" y="326" width="98" height="18" rx="3"/>
+      <rect class="card" x="316" y="350" width="98" height="18" rx="3"/>
+      <rect class="n-acc" x="457" y="297" width="110" height="54" rx="8"/>
+      <text class="tb" x="512" y="321" text-anchor="middle">効かせる</text>
+      <text class="ts" x="512" y="340" text-anchor="middle">エージェント</text>
+
+      <line class="l-acc" x1="365" y1="503" x2="365" y2="384" marker-end="url(#ma)"/>
+      <circle class="f-acc" cx="365" cy="478" r="5"/><circle class="f-acc" cx="365" cy="452" r="5"/><circle class="f-acc" cx="365" cy="426" r="5"/>
+      <text class="ts" x="353" y="448" text-anchor="end">気づきを貯める</text>
+      <line class="l-acc" x1="335" y1="266" x2="277" y2="165" marker-end="url(#ma)"/>
+      <text class="ts" x="294" y="224" text-anchor="end">棚卸し</text>
+      <line class="l-acc" x1="535" y1="163" x2="516" y2="293" marker-end="url(#ma)"/>
+      <path class="l-acc" d="M512 353C512 430 485 468 455 501" marker-end="url(#ma)"/>
+      <text class="ts" x="496" y="420" text-anchor="end">次に活かす</text>
+      <line class="l-acc" x1="326" y1="133" x2="468" y2="133" marker-end="url(#ma)"/>
+      <text class="ts" x="400" y="153" text-anchor="middle">選ぶ</text>
+      <line class="l-acc" x1="196" y1="133" x2="146" y2="133" marker-end="url(#ma)"/>
+      <text class="ts" x="140" y="137" text-anchor="end">見送る</text>
+
+      <line class="a-warn" x1="668" y1="304" x2="718" y2="304" marker-end="url(#mw)"/>
+      <text class="ts" x="692" y="294" text-anchor="middle">前提崩れ</text>
+      <line class="a-warn" x1="719" y1="326" x2="669" y2="326" marker-end="url(#mw)"/>
+      <text class="ts" x="690" y="346" text-anchor="middle">直す</text>
+      <rect class="n-warn" x="722" y="287" width="130" height="54" rx="8"/>
+      <text class="t" x="787" y="311" text-anchor="middle">その場で決める</text>
+      <text class="ts" x="787" y="330" text-anchor="middle">人</text>
+
+      <text class="ts" x="775" y="500" text-anchor="middle">1周 ＝ 1スプリント</text>
+      <circle class="mini" cx="720" cy="532" r="16"/><circle class="mini" cx="775" cy="532" r="16"/><circle class="mini" cx="830" cy="532" r="16"/>
+      <text class="t" x="720" y="537" text-anchor="middle">S1</text><text class="t" x="775" y="537" text-anchor="middle">S2</text><text class="t" x="830" y="537" text-anchor="middle">S3</text>
+      <line class="a" x1="738" y1="532" x2="756" y2="532" marker-end="url(#m)"/><line class="a" x1="793" y1="532" x2="811" y2="532" marker-end="url(#m)"/>
+    </svg>

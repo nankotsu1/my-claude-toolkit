@@ -5,6 +5,7 @@ Claude Code での開発を、もう少し楽に、快適にするための個�
 > **English summary**: A personal toolbox for making development with [Claude Code](https://claude.com/claude-code) a little easier and more comfortable.
 > Each tool fixes a small, everyday pain point found while actually using Claude Code, and grows through daily use.
 > The first tool, **teamkit**, runs several Claude Code sessions as a team and shows the whole picture from each session's `TASK.md` (Python standard library only, plus Claude Code skills).
+> The second tool, **sprintkit**, runs sprints with per-PR and per-sprint retrospectives, keeps improvement ideas in a queue until they are sorted and tracked, and measures each sprint the same way (Python standard library and `gh`, plus Claude Code skills).
 > The documents are written in Japanese.
 
 ## 対象
@@ -20,6 +21,7 @@ Claude Code での開発で出てくる、細かな困りごとを解決した�
 | ツール | つぶす困りごと | 説明 |
 | :--- | :--- | :--- |
 | teamkit | セッションを増やすと、誰が何をしていて何を待っているかが見えなくなる。`/clear` のあと、どこから再開するかが分からなくなる | [teamkit/README.md](teamkit/README.md) |
+| sprintkit | 振り返りで出た改善が流れて消え、次のスプリントで手を付けたかが追えない。スプリントごとの進み方を同じ物差しで比べられない | [sprintkit/README.md](sprintkit/README.md) |
 
 ツールは今後も適宜追加予定。
 
@@ -40,7 +42,8 @@ cp -r my-claude-toolkit/.claude/skills/{overview,planning,handover,line-start,sp
 
 - Python 3.9 以上（標準ライブラリだけ。pip で入れるものはない）
 - Claude Code
-- git（`gh` はあれば一部で使う）
+- git
+- `gh`（GitHub の CLI）: teamkit はあれば一部で使う。sprintkit は改善キューの状態と数字で使う
 
 ## 状態
 

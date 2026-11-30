@@ -412,8 +412,7 @@ def tree(path, holders=None, depth=DEPTH, got=None, _seen=None, _level=0, base=N
     束の印は枝から求める（束の行に書いた印は読まない）: 枝に行があって全部済みなら done、枝に [/] か [x] があれば
     doing、ほかは todo。子の持ち手が人を待っていれば（holders。holder_state）、済んでいない束は wait（✋）。枝に ✋ の
     行（孫の束）があれば束も wait にし、"wait" を合わせる。got: path の rows を呼ぶ側が持っていれば、それを使う。
-    束でたどった子の TASK.md の、どの束にも入らない済んでいない行は、件数と場所を "outside"（[{"path", "count"}]。
-    孫の分も上げる）に。中身は出さない（teamkit/docs/views.md の2章）。TASK.md がなければ None。"""
+    TASK.md がなければ None。"""
     me = os.path.realpath(task_path(path))
     r = copy.deepcopy(got) if got is not None else rows(path)
     if r is None:
@@ -421,6 +420,7 @@ def tree(path, holders=None, depth=DEPTH, got=None, _seen=None, _level=0, base=N
     r["path"] = os.path.abspath(task_path(path))        # link が、根の TASK.md を探すのに使う
     base = os.path.abspath(base) if base else tree_base(path)
     r["base"] = base
+    r["depth"] = depth
     keep = [ln for ln in r["lines"] if numbered(ln) and (not branch or in_branch(ln["no"], branch))]
     r["unnumbered"] = 0 if branch else sum(1 for ln in r["lines"] if not numbered(ln))
     r["lines"] = keep
@@ -445,22 +445,14 @@ def tree(path, holders=None, depth=DEPTH, got=None, _seen=None, _level=0, base=N
             sub = subs[child]
             ln["kids"] = {"path": show_path(ln["to"]), "source": (sub or {}).get("source", ""),
                           "title": (sub or {}).get("title", ""), "head": (sub or {}).get("head", ""), "lines": []}
-    outside = []        # 束でたどった子の TASK.md の、どの束にも入らない済んでいない行の件数と場所（孫の分も上げる）
     for child, sub in subs.items():
         mine = [ln for ln in r["lines"] if ln.get("kids") is not None and not ln.get("loop")
                 and os.path.realpath(task_path(ln["dir"])) == child]
-        stray = 0
         for i, k in enumerate((sub or {}).get("lines") or []):
             k["ord"] = i
             owner = max((ln for ln in mine if in_branch(k["no"], ln["no"])), key=lambda ln: len(ln["no"]), default=None)
             if owner is not None:
                 owner["kids"]["lines"].append(k)
-            elif k["mark"] != "done":
-                stray += 1
-        if stray and mine:
-            outside.append({"path": mine[0]["kids"]["path"], "count": stray})
-        outside += (sub or {}).get("outside") or []
-    r["outside"] = outside
     for ln in r["lines"]:
         if not ln.get("dir"):
             continue
@@ -1761,16 +1753,91 @@ def text(t, all=False, title=True):
     """ツリー（tree の結果）を Markdown の箇条書きにする。1行目は TASK.md の見出し、続いて行ごとに
     印・文面・進み・Issue。束は枝の行を字下げする。済んだ行は「済 n 件」の1行にまとめる（all なら全部）。
     番号のない行があれば、終わりに「番号のない行 n 件（数えない）」。束の外の行があれば、子の TASK.md ごとに
-    「⚠ 束の外の行 n 件（場所）」。"""
+    「⚠ 束の外の行 n 件（場所）」。子の TASK.md に番号のない行があれば、「⚠ 番号のない未済の行 n 件（場所）」。"""
     out = []
     if title:
         out.append("# " + (t.get("title") or t.get("head") or "TASK.md"))
     block(t.get("lines") or [], 0, all, out)
     if t.get("unnumbered"):
         out.append(f"- 番号のない行 {t['unnumbered']} 件（数えない）")
-    for o in t.get("outside") or []:
-        out.append(f"- ⚠ 束の外の行 {o['count']} 件（{o['path']}）")
+    for o in outside(t):
+        if o["count"]:
+            out.append(f"- ⚠ 束の外の行 {o['count']} 件（{o['path']}）")
+        if o.get("unnumbered"):
+            out.append(f"- ⚠ 番号のない未済の行 {o['unnumbered']} 件（{o['path']}）")
     return "\n".join(out) + "\n"
+
+
+def outside(t):
+    """束の外の行: t（tree の結果）から束でたどれる TASK.md の、どの束にも入らない済んでいない行の件数と場所
+    [{"path", "count"}]（TASK.md ごとに1つ、浅い順。teamkit/docs/views.md の2章）。「## タスク」の節に番号の
+    ない済んでいない行があれば、その件数を "unnumbered" に（count には入れない。番号のない束は、枝がないので書いた印を読む）。
+    同じ TASK.md を別々の親の束が指すことがあるので、束は根の TASK.md からも集めて、全部と突き合わせる。
+    根と t の TASK.md の行は数えない。枝だけを読んだ t（branch）は空。"""
+    if not t.get("path") or t.get("branch"):
+        return []
+    base, depth = t["base"], t["depth"]
+    files = {}          # TASK.md の実パス -> 番号のある行（束の行には、指す TASK.md の実パス "child"）
+    bare = {}           # TASK.md の実パス -> 番号のない済んでいない行の数
+
+    def follow(path):
+        """path から束をたどり（1つの TASK.md は1回だけ開く）、子の実パス -> 束に書いたパス を浅い順に返す。"""
+        found, level, queue = {}, 0, [path]
+        seen = {os.path.realpath(task_path(path))}
+        while queue and level <= depth:
+            nxt = []
+            for p in queue:
+                me = os.path.realpath(task_path(p))
+                if me not in files:
+                    r = rows(p) or {}
+                    files[me] = [ln for ln in r.get("lines") or [] if numbered(ln)]
+                    if r.get("source") == "tasks":      # 「## タスク」の節がなければ、ただのチェックリストかもしれない
+                        bare[me] = sum(1 for ln in r["lines"] if not numbered(ln) and ln["mark"] != "done")
+                for ln in files[me]:
+                    if not ln.get("to"):
+                        continue
+                    d = bundle_dir(ln["to"], os.path.dirname(os.path.abspath(task_path(p))), base)
+                    ln["child"] = os.path.realpath(task_path(d))
+                    if ln["child"] not in seen and level < depth:
+                        seen.add(ln["child"])
+                        found[ln["child"]] = show_path(ln["to"])
+                        nxt.append(d)
+            queue, level = nxt, level + 1
+        return found
+
+    def kids(ln, lines):
+        """束 ln の枝。lines（ln のある TASK.md の行）に同じ TASK.md を指す束が並べば、いちばん長く合う束のもの。"""
+        same = [b for b in lines if b.get("child") == ln["child"]]
+        return [k for k in files.get(ln["child"], [])
+                if max((b for b in same if in_branch(k["no"], b["no"])), key=lambda b: len(b["no"]), default=None) is ln]
+
+    def done(ln, lines, above=frozenset()):
+        """済みか。束に書いた印は読まず、枝から求める（tree と同じ）。"""
+        if not ln.get("to"):
+            return ln["mark"] == "done"
+        child = ln.get("child")
+        if not child or child in above:
+            return False
+        got = kids(ln, lines)
+        return bool(got) and all(done(k, files[child], above | {child}) for k in got)
+
+    top = task_path(base)
+    found = follow(t["path"])
+    follow(top)
+    nos = {}            # TASK.md の実パス -> そこを指す束の番号
+    for lines in files.values():
+        for ln in lines:
+            if ln.get("child"):
+                nos.setdefault(ln["child"], set()).add(ln["no"])
+    out = []
+    for f, shown in found.items():
+        if f == os.path.realpath(top):
+            continue
+        lines = files.get(f) or []
+        n = sum(1 for k in lines if not any(in_branch(k["no"], no) for no in nos[f]) and not done(k, lines))
+        if n or bare.get(f):
+            out.append({"path": shown, "count": n, **({"unnumbered": bare[f]} if bare.get(f) else {})})
+    return out
 
 
 def block(lines, level, all, out):
